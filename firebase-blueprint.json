@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player profile and lifetime progress stats keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name shown in the UI.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "description": "Player email address (private PII, owner-only read).",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional HTTPS/HTTP avatar image URL or null.",
+          "maxLength": 500
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Highest score achieved by the player (0 to 10,000,000)."
+        },
+        "totalGems": {
+          "type": "integer",
+          "description": "Total diamond gems collected across all games."
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total completed games."
+        },
+        "highestStage": {
+          "type": "integer",
+          "description": "Highest Gem Hunt stage reached."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "bestScore",
+        "totalGems",
+        "gamesPlayed",
+        "highestStage",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Publicly readable high-score entry containing no private PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public player display name.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional HTTPS/HTTP avatar image URL or null.",
+          "maxLength": 500
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Highest score achieved by the player (0 to 10,000,000)."
+        },
+        "totalGems": {
+          "type": "integer",
+          "description": "Total diamond gems collected."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["classic", "gem-hunt"],
+          "description": "Game mode associated with the player's latest ranking update."
+        },
+        "stage": {
+          "type": "integer",
+          "description": "Highest Gem Hunt stage reached."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last leaderboard update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "photoURL",
+        "bestScore",
+        "totalGems",
+        "mode",
+        "stage",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile documents containing email PII and lifetime game stats."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public high-score leaderboard documents keyed by player UID with no email/PII."
+    }
+  }
+}

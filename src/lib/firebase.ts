@@ -155,7 +155,8 @@ export async function signUpEmail(
 
 export async function signInGoogle(): Promise<User> {
   const credential = await signInWithPopup(auth, googleProvider);
-  await syncUserProfile(credential.user, loadLocalStats());
+  const merged = await fetchUserStats(credential.user.uid);
+  await syncUserProfile(credential.user, merged);
   return credential.user;
 }
 
@@ -165,6 +166,22 @@ export async function logOutUser(): Promise<void> {
 
 export function subscribeToAuth(callback: (user: User | null) => void): () => void {
   return onAuthStateChanged(auth, callback);
+}
+
+function sanitizeDisplayName(raw: string | null | undefined, email?: string | null): string {
+  const base = (raw || email?.split('@')[0] || 'Player').trim();
+  return (base || 'Player').slice(0, 40);
+}
+
+function sanitizePhotoURL(raw: string | null | undefined): string | null {
+  if (!raw || raw.length > 500) return null;
+  if (raw.startsWith('https://') || raw.startsWith('http://')) return raw;
+  return null;
+}
+
+function clampInt(value: number, min: number, max: number): number {
+  const safe = Number.isFinite(value) ? Math.floor(value) : min;
+  return Math.max(min, Math.min(max, safe));
 }
 
 export async function fetchUserStats(uid: string): Promise<PlayerStats> {
@@ -192,17 +209,20 @@ export async function fetchUserStats(uid: string): Promise<PlayerStats> {
 export async function syncUserProfile(user: User, stats: PlayerStats): Promise<boolean> {
   try {
     const ref = doc(db, 'users', user.uid);
+    const existingSnap = await getDoc(ref);
+    const prev = existingSnap.exists() ? existingSnap.data() : null;
+
     await setDoc(
       ref,
       {
         uid: user.uid,
-        displayName: user.displayName || user.email?.split('@')[0] || 'Player',
-        email: user.email || '',
-        photoURL: user.photoURL || null,
-        bestScore: stats.bestScore,
-        totalGems: stats.totalGems,
-        gamesPlayed: stats.gamesPlayed,
-        highestStage: stats.highestStage,
+        displayName: sanitizeDisplayName(user.displayName, user.email),
+        email: (user.email || '').slice(0, 120),
+        photoURL: sanitizePhotoURL(user.photoURL),
+        bestScore: clampInt(Math.max(Number(prev?.bestScore || 0), stats.bestScore), 0, 10000000),
+        totalGems: clampInt(Math.max(Number(prev?.totalGems || 0), stats.totalGems), 0, 1000000),
+        gamesPlayed: clampInt(Math.max(Number(prev?.gamesPlayed || 0), stats.gamesPlayed), 0, 1000000),
+        highestStage: clampInt(Math.max(Number(prev?.highestStage || 1), stats.highestStage), 1, 10000),
         updatedAt: serverTimestamp(),
       },
       { merge: true }
@@ -231,7 +251,7 @@ export async function recordGameResult(
   };
   saveLocalStats(next);
 
-  const playerName = user?.displayName || user?.email?.split('@')[0] || 'Guest Player';
+  const playerName = sanitizeDisplayName(user?.displayName, user?.email);
   const entryId = user?.uid || 'local-guest';
 
   // Always update local leaderboard cache so offline/unconfigured projects still show rankings
@@ -265,18 +285,18 @@ export async function recordGameResult(
     await syncUserProfile(user, next);
     const lbRef = doc(db, 'leaderboard', user.uid);
     const existingSnap = await getDoc(lbRef);
-    const prevRemoteBest = existingSnap.exists() ? Number(existingSnap.data().bestScore || 0) : 0;
+    const prevRemote = existingSnap.exists() ? existingSnap.data() : null;
 
     await setDoc(
       lbRef,
       {
         uid: user.uid,
         displayName: playerName,
-        photoURL: user.photoURL || null,
-        bestScore: Math.max(prevRemoteBest, next.bestScore),
-        totalGems: next.totalGems,
-        mode: result.mode,
-        stage: next.highestStage,
+        photoURL: sanitizePhotoURL(user.photoURL),
+        bestScore: clampInt(Math.max(Number(prevRemote?.bestScore || 0), next.bestScore), 0, 10000000),
+        totalGems: clampInt(Math.max(Number(prevRemote?.totalGems || 0), next.totalGems), 0, 1000000),
+        mode: result.mode === 'gem-hunt' ? 'gem-hunt' : 'classic',
+        stage: clampInt(Math.max(Number(prevRemote?.stage || 1), next.highestStage), 1, 10000),
         updatedAt: serverTimestamp(),
       },
       { merge: true }
