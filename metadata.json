@@ -1,0 +1,6 @@
+{
+  "name": "GemGrid",
+  "description": "Block jewel puzzle game with Firebase player accounts, gem collection stages, and a live global leaderboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
